@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud Portal</title>
+<style>
+:root{--bg:#FFFFFF;--card:#FFFFFF;--ink:#242424;--mute:#565f6e;--line:#d6e6f5;--blue:#0078D4;--on:#FFFFFF;--side:#F0F8FF;--top:#0078D4;--hover:#F0F8FF;--head:#243A5E;--hi:#50E6FF;--bad:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+h1{font-size:24px;font-weight:600;margin:0 0 16px}
+h2{font-size:28px;font-weight:600;margin:0}
+p{color:var(--mute);margin:0 0 14px}
+label{display:block;margin-bottom:14px}
+input,select,button{font:inherit;padding:7px 12px;border-radius:2px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+label input,label select{display:block;width:100%;margin-top:4px}
+button{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600;cursor:pointer}
+button.alt{background:none;border-color:transparent;color:var(--blue)}
+button.alt:hover{background:var(--hover)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:20px;margin-bottom:16px;box-shadow:0 1px 4px #0000000f}
+#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--top);color:#fff;padding:8px 16px}
+header strong{font-size:16px;margin-right:auto}
+#me{overflow-wrap:anywhere}
+header select{margin-left:6px}
+nav{background:var(--side);border-right:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column}
+nav button{background:none;border:0;border-left:3px solid transparent;border-radius:0;color:var(--ink);font-weight:400;text-align:left;padding:9px 18px}
+nav button:hover{background:var(--hover)}
+nav button[aria-current]{background:var(--hover);border-left-color:var(--blue);font-weight:600}
+main{padding:24px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:16px}
+.tiles .card{margin:0;border-top:3px solid var(--top)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+tr:first-child td{font-weight:600}
+tr:not(:first-child):hover{background:var(--hover)}
+.form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.form label{margin:0;flex:1 1 180px}
+#status{position:fixed;right:16px;bottom:16px;max-width:calc(100% - 32px);margin:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--blue);box-shadow:0 4px 16px #0003;padding:12px 18px}
+#status.bad{border-left-color:var(--bad);color:var(--bad)}
+#status:empty{display:none}
+@media (max-width:700px){#app{display:block}nav{flex-direction:row;overflow-x:auto;padding:0}main{padding:16px}}
+h1,h2{color:var(--head)}
+header{border-bottom:4px solid var(--hi)}
+nav button:hover,nav button[aria-current]{background:#fff}
+nav button[aria-current]{border-left-color:var(--hi);color:var(--head)}
+.tiles .card{background:var(--side);border-top-color:var(--hi)}
+tr:first-child td{background:var(--side);color:var(--head)}
+#status{border-left-color:var(--hi)}
+#status.bad{border-left-color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<strong>Cloud Portal</strong>
+<form id="gate"><select id="me" aria-label="Role"><option>Admin</option><option>Manager</option><option>Employee</option></select> <input id="pw" type="password" placeholder="Role password" aria-label="Role password" required> <button style="background:#243A5E;border-color:#fff">Unlock</button></form>
+</header>
+<nav>
+<button data-view="overview">Overview</button>
+<button data-view="files">Files</button>
+<button data-view="log">Activity</button>
+</nav>
+<main>
+<p id="locked">Choose a role at the top and enter its password.</p>
+<section id="overview">
+<h1>Overview</h1>
+<div class="tiles">
+<div class="card"><p>Files you can access</p><h2 id="nFiles"></h2></div>
+<div class="card"><p>Storage used by those files</p><h2 id="nSize"></h2></div>
+<div class="card"><p>Current role</p><h2 id="nRole"></h2></div>
+</div>
+<div class="card"><p>How your files are protected</p>Each file is encrypted with its own AES-256-GCM key, which is locked with the RSA key of your role. Only that role can see or open it.</div>
+</section>
+<section id="files">
+<h1>Files</h1>
+<form class="card form" id="up">
+<label>File (up to 10 MB) <input id="file" type="file" required></label>
+<button>Encrypt and upload</button>
+</form>
+<div class="card scroll"><table id="fileRows"></table></div>
+</section>
+<section id="log">
+<h1>Activity</h1>
+<div class="card scroll"><table id="logRows"></table></div>
+</section>
+</main>
+</div>
+<p id="status" role="status"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const ROLES = ['Admin', 'Manager', 'Employee'];
+const RSA = {name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'};
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const enc = new TextEncoder(), dec = new TextDecoder();
+const PASS = {Admin: 'Admin@123', Manager: 'Manager@123', Employee: 'Employee@123'};
+let state = {pub: {}, files: [], log: []}, db, session;
+
+const request = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = () => db.transaction('s', 'readwrite').objectStore('s');
+const say = (msg, bad) => { $('status').textContent = msg; $('status').className = bad ? 'bad' : ''; };
+
+async function save(entry) {
+  if (entry) state.log = [[new Date().toLocaleString(), session.name, entry], ...state.log].slice(0, 50);
+  await request(store().put(state, 'state'));
+  render();
+}
+async function passKey(password, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256'},
+    base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+// Each role's private key is stored encrypted with that role's password
+async function createKeys() {
+  const vault = {};
+  for (const role of ROLES) {
+    let bytes = state.keys?.[role];
+    if (!bytes) {
+      const pair = await crypto.subtle.generateKey(RSA, true, ['encrypt', 'decrypt']);
+      state.pub[role] = pair.publicKey;
+      bytes = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    }
+    const salt = rand(16), iv = rand(12);
+    vault[role] = {salt, iv, data: await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await passKey(PASS[role], salt), bytes)};
+  }
+  delete state.keys;
+  state.vault = vault;
+  await request(store().put(state, 'state'));
+}
+function lock() {
+  session = null;
+  $('pw').value = '';
+  $('locked').hidden = false;
+  document.querySelector('nav').hidden = true;
+  document.querySelectorAll('main section').forEach(s => s.hidden = true);
+  ['fileRows', 'logRows'].forEach(id => $(id).replaceChildren());
+}
+async function unlock() {
+  if (!state.vault) throw new Error('Still loading. Try again.');
+  const role = $('me').value, v = state.vault[role];
+  let bytes;
+  try { bytes = await crypto.subtle.decrypt({name: 'AES-GCM', iv: v.iv}, await passKey($('pw').value, v.salt), v.data); }
+  catch { throw new Error('Wrong password for ' + role + '.'); }
+  session = {name: role, role, keys: {[role]: new Uint8Array(bytes)}};
+  $('pw').value = '';
+  $('locked').hidden = true;
+  document.querySelector('nav').hidden = false;
+  show('overview'); render(); say('');
+}
+async function upload() {
+  const file = $('file').files[0], role = session.role;
+  if (file.size > 10.1 * 1048576) throw new Error('Choose a file under 10 MB.');
+  const aes = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt']);
+  const iv = rand(12);
+  const data = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, aes, await file.arrayBuffer());
+  const key = await crypto.subtle.encrypt({name: 'RSA-OAEP'}, state.pub[role], await crypto.subtle.exportKey('raw', aes));
+  state.files.push({id: crypto.randomUUID(), name: file.name, role, owner: session.name, iv, data, key});
+  $('up').reset();
+  await save('Uploaded ' + file.name + ' for ' + role);
+  say('File encrypted and uploaded.');
+}
+async function openFile(f) {
+  const priv = await crypto.subtle.importKey('pkcs8', new Uint8Array(session.keys[f.role]), RSA, false, ['decrypt']);
+  const raw = await crypto.subtle.decrypt({name: 'RSA-OAEP'}, priv, f.key);
+  const aes = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([await crypto.subtle.decrypt({name: 'AES-GCM', iv: f.iv}, aes, f.data)]));
+  a.download = f.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  await save('Downloaded ' + f.name);
+  say('File decrypted and downloaded.');
+}
+function table(id, head, rows, empty) {
+  const t = $(id); t.replaceChildren();
+  for (const cells of [head, ...(rows.length ? rows : [[empty]])]) {
+    const tr = t.insertRow();
+    for (const c of cells) tr.insertCell().append(c);
+  }
+}
+function button(text, task) {
+  const b = document.createElement('button');
+  b.className = 'alt'; b.textContent = text; b.onclick = () => run(task);
+  return b;
+}
+function remove(list, item, label) {
+  return button('Delete', async () => {
+    if (!confirm('Delete ' + label + '?')) return;
+    state[list] = state[list].filter(x => x !== item);
+    await save('Deleted ' + label); say('Deleted.');
+  });
+}
+function render() {
+  if (!session) return;
+  const mine = state.files.filter(f => session.keys[f.role]);
+  $('nFiles').textContent = mine.length;
+  $('nSize').textContent = (mine.reduce((n, f) => n + f.data.byteLength, 0) / 1048576).toFixed(2) + ' MB';
+  $('nRole').textContent = session.role;
+  table('fileRows', ['Name', 'Role', 'Uploaded by', 'Actions', ''],
+    state.files.filter(f => session.keys[f.role]).map(f => [f.name, f.role, f.owner,
+      button('Download', () => openFile(f)), remove('files', f, f.name)]), 'No files yet. Upload one above.');
+  table('logRows', ['Time', 'User', 'Action'], state.log.filter(e => e[1] === session.role), 'No activity yet.');
+}
+function show(view) {
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== view);
+  document.querySelectorAll('[data-view]').forEach(b => b.toggleAttribute('aria-current', b.dataset.view === view));
+}
+
+let busy = false;
+async function run(task) {
+  if (busy) return;
+  busy = true; say('Working…');
+  try { await task(); if ($('status').textContent === 'Working…') say(''); }
+  catch (e) { say(e.message, true); }
+  busy = false;
+}
+for (const [id, task] of [['up', upload], ['gate', unlock]])
+  $(id).onsubmit = e => { e.preventDefault(); run(task); };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+$('me').onchange = () => { if (busy) $('me').value = session?.role || $('me').value; else { lock(); say(''); } };
+
+(async () => {
+  try {
+    const open = indexedDB.open('ciphervault3', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('s');
+    db = await request(open);
+    state = await request(store().get('state')) || state;
+    lock();
+    if (!state.vault) await createKeys();
+  } catch { say('This browser blocks storage. Try a normal (not private) window.', true); }
+})();
+</script>
+</body>
+</html>
