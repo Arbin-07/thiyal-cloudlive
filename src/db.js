@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
-const DATA_DIR = path.resolve(process.env.DATA_DIR || './data');
-const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || './storage');
+const isVercel = Boolean(process.env.VERCEL);
+const DATA_DIR = path.resolve(process.env.DATA_DIR || (isVercel ? '/tmp/data' : './data'));
+const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || (isVercel ? '/tmp/storage' : './storage'));
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
