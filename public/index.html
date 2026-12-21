@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CloudVault — Secure Cloud File Storage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Auth View -->
+  <div id="authScreen" class="auth-shell">
+    <div class="auth-brand">
+      <div class="brand-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+        <span>CloudVault</span>
+      </div>
+      <h1>Secure Cloud File Storage</h1>
+      <p>Enterprise-grade confidentiality powered by <strong>AES-256-GCM</strong> file encryption, <strong>RSA-OAEP-2048</strong> key exchange, and <strong>SHA-256</strong> integrity verification.</p>
+      <div class="feature-list">
+        <div class="feature-item">
+          <span class="dot"></span>
+          <span>Unique AES-256-GCM key &amp; random IV per uploaded file</span>
+        </div>
+        <div class="feature-item">
+          <span class="dot"></span>
+          <span>RSA-2048 encrypted private keys protected at rest</span>
+        </div>
+        <div class="feature-item">
+          <span class="dot"></span>
+          <span>Automatic SHA-256 checksum verification on download</span>
+        </div>
+        <div class="feature-item">
+          <span class="dot"></span>
+          <span>Role-based access control (Admin, Manager, Employee)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="tabs" role="tablist">
+        <button id="tabLogin" class="tab active" type="button" role="tab" aria-selected="true">Sign in</button>
+        <button id="tabRegister" class="tab" type="button" role="tab" aria-selected="false">Create account</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <div class="field">
+          <label for="loginEmail">Email address</label>
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="you@company.com" required>
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="password-wrap">
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="loginPassword" aria-label="Toggle password visibility">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Sign in securely</button>
+      </form>
+
+      <form id="registerForm" class="auth-form" hidden>
+        <div class="field">
+          <label for="regName">Full name</label>
+          <input id="regName" type="text" autocomplete="name" placeholder="Jane Doe" required>
+        </div>
+        <div class="field">
+          <label for="regEmail">Email address</label>
+          <input id="regEmail" type="email" autocomplete="email" placeholder="you@company.com" required>
+        </div>
+        <div class="field">
+          <label for="regPassword">Password</label>
+          <div class="password-wrap">
+            <input id="regPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="regPassword" aria-label="Toggle password visibility">Show</button>
+          </div>
+        </div>
+        <p class="hint" id="firstUserHint" hidden>You are the first user — your account will be assigned the <strong>Admin</strong> role.</p>
+        <button type="submit" class="btn btn-primary btn-block" id="regBtn">Create account &amp; RSA keys</button>
+      </form>
+
+      <div id="authError" class="alert alert-error" hidden></div>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle menu">☰</button>
+      <div class="topbar-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+        <span>CloudVault</span>
+      </div>
+      <div class="topbar-right">
+        <span id="roleBadge" class="badge badge-role">Employee</span>
+        <span id="userDisplay" class="user-name">User</span>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <aside id="sidebar" class="sidebar">
+      <nav class="nav">
+        <button class="nav-item active" data-view="overview" type="button">
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="files" type="button">
+          <span>Files</span>
+        </button>
+        <button class="nav-item" data-view="activity" type="button">
+          <span>Activity Log</span>
+        </button>
+        <button class="nav-item" data-view="users" id="navUsers" type="button" hidden>
+          <span>Users &amp; Roles</span>
+        </button>
+        <button class="nav-item" data-view="settings" type="button">
+          <span>Profile &amp; Security</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="crypto-pill">
+          <span class="dot"></span>
+          AES-256-GCM · RSA-2048
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- Overview -->
+      <section id="view-overview" class="view">
+        <div class="page-header">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="subtitle">Monitor your encrypted cloud storage and security status.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-goto="files">+ Upload file</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Accessible Files</span>
+            <strong class="stat-value" id="statFiles">0</strong>
+            <span class="stat-meta">Encrypted at rest</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Storage Used</span>
+            <strong class="stat-value" id="statSize">0 MB</strong>
+            <div class="progress"><div class="progress-bar" id="quotaBar" style="width:0%"></div></div>
+            <span class="stat-meta" id="statQuota">of 100 MB quota</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Your Role</span>
+            <strong class="stat-value" id="statRole">Employee</strong>
+            <span class="stat-meta">Role-based access active</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Protection</span>
+            <strong class="stat-value stat-accent">AES-256</strong>
+            <span class="stat-meta">RSA-OAEP-2048 · SHA-256</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Recent Encrypted Files</h2>
+            <button class="btn btn-ghost btn-sm" type="button" data-goto="files">View all</button>
+          </div>
+          <div class="table-wrap">
+            <table id="recentFilesTable">
+              <thead>
+                <tr>
+                  <th>File Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Access</th>
+                  <th>Uploaded</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card security-card">
+          <h2>Cryptographic Architecture</h2>
+          <div class="security-grid">
+            <div>
+              <h3>AES-256-GCM Confidentiality</h3>
+              <p>Every file is encrypted with a unique 256-bit AES key and random 96-bit IV before touching disk storage.</p>
+            </div>
+            <div>
+              <h3>RSA-OAEP-2048 Key Exchange</h3>
+              <p>Each file's AES key is wrapped using the owner's 2048-bit RSA public key. Private keys are encrypted at rest.</p>
+            </div>
+            <div>
+              <h3>SHA-256 Integrity Check</h3>
+              <p>A SHA-256 digest is computed during upload and verified automatically on every download to detect tampering.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Files -->
+      <section id="view-files" class="view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Encrypted Files</h1>
+            <p class="subtitle">Upload, verify integrity, manage access, and download securely.</p>
+          </div>
+        </div>
+
+        <form id="uploadForm" class="card upload-zone">
+          <div class="upload-main">
+            <div class="drop-area" id="dropArea">
+              <input id="fileInput" type="file" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="28" height="28">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <p id="dropText"><strong>Click to choose a file</strong> or drag &amp; drop here (max 10 MB)</p>
+            </div>
+            <div class="upload-controls">
+              <div class="field inline-field">
+                <label for="accessScope">Access scope</label>
+                <select id="accessScope">
+                  <option value="Private">Private (only me &amp; Admin)</option>
+                  <option value="Employee">All authenticated users</option>
+                  <option value="Manager">Managers &amp; Admins</option>
+                  <option value="Admin">Admins only</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary" id="uploadBtn">Encrypt &amp; Upload</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="card">
+          <div class="toolbar">
+            <input id="searchInput" type="search" class="search-input" placeholder="Search by filename, owner, or SHA-256 hash…">
+            <select id="typeFilter" class="filter-select" aria-label="Filter by file type">
+              <option value="all">All types</option>
+              <option value="document">Documents</option>
+              <option value="pdf">PDF</option>
+              <option value="image">Images</option>
+              <option value="archive">Archives</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table id="filesTable">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Access</th>
+                  <th>Owner</th>
+                  <th>Uploaded</th>
+                  <th>Integrity</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Activity -->
+      <section id="view-activity" class="view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Activity Log</h1>
+            <p class="subtitle">Audit trail of authentication, uploads, downloads, and security events.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="refreshLogsBtn" type="button">Refresh</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="logsTable">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>User</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Users (Admin/Manager) -->
+      <section id="view-users" class="view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Users &amp; Role Management</h1>
+            <p class="subtitle">Manage workspace accounts, permissions, and encryption key fingerprints.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="usersTable">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>RSA Fingerprint</th>
+                  <th>Status</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="view-settings" class="view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Profile &amp; Security</h1>
+            <p class="subtitle">Manage your account details, password, and RSA key identity.</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <form id="profileForm" class="card">
+            <h2>Profile Information</h2>
+            <div class="field">
+              <label for="profName">Full name</label>
+              <input id="profName" type="text" required>
+            </div>
+            <div class="field">
+              <label>Email address</label>
+              <input id="profEmail" type="email" disabled>
+            </div>
+            <div class="field">
+              <label>Assigned Role</label>
+              <input id="profRole" type="text" disabled>
+            </div>
+            <div class="field">
+              <label>RSA-2048 Key Fingerprint</label>
+              <input id="profFingerprint" type="text" class="mono" disabled>
+            </div>
+            <button type="submit" class="btn btn-primary">Save profile</button>
+          </form>
+
+          <form id="passwordForm" class="card">
+            <h2>Change Password</h2>
+            <div class="field">
+              <label for="curPass">Current password</label>
+              <input id="curPass" type="password" required>
+            </div>
+            <div class="field">
+              <label for="newPass">New password</label>
+              <input id="newPass" type="password" minlength="8" placeholder="Minimum 8 characters" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Update password</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">Confirm Action</h3>
+      <p id="modalMessage">Are you sure?</p>
+      <div class="modal-actions">
+        <button id="modalCancel" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="modalConfirm" class="btn btn-danger" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
